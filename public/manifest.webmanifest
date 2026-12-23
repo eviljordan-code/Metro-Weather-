@@ -1,17 +1,38 @@
 {
+  "id": "/",
   "name": "Metro Weather",
   "short_name": "Metro Weather",
-  "description": "Check • Plan • Stay Ready — Live weather forecasts, interactive maps, detailed insights, and Metro AI analysis.",
+  "description": "Get instant access to live weather forecasts, hourly updates, 7-day outlook, interactive maps, and Metro AI analysis.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#031029",
   "theme_color": "#031029",
+  "categories": ["weather", "utilities"],
   "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/metro-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

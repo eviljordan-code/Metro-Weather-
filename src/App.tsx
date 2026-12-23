@@ -9,6 +9,11 @@ import { HourlyForecast } from './components/HourlyForecast';
 import { LocationMap } from './components/LocationMap';
 import { MetroLogoMark } from './components/MetroLogoMark';
 import { NavigationDrawer } from './components/NavigationDrawer';
+import {
+  PWAInstalledToast,
+  PWAInstallPrompt,
+  PWAUpdateToast,
+} from './components/PWAInstallPrompt';
 import { QuotaBanner } from './components/QuotaBanner';
 import { Reveal } from './components/Reveal';
 import { SplashScreen } from './components/SplashScreen';
@@ -21,6 +26,7 @@ import { UvSection } from './components/sections/UvSection';
 import { VisibilitySection } from './components/sections/VisibilitySection';
 import { WindSection } from './components/sections/WindSection';
 import { WeatherDetails } from './components/WeatherDetails';
+import { usePWAInstall } from './hooks/usePWAInstall';
 import { reverseGeocodeCoordinates } from './services/geocodingApi';
 import { fetchWeatherForecast } from './services/weatherApi';
 import {
@@ -95,6 +101,11 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<NavSectionId>('overview');
   const [now, setNow] = useState(() => new Date());
   const [showSplash, setShowSplash] = useState(true);
+  const [autoInstallVisible, setAutoInstallVisible] = useState(false);
+  const [manualInstallOpen, setManualInstallOpen] = useState(false);
+  const hasAutoPromptedRef = useRef(false);
+
+  const pwa = usePWAInstall();
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const weatherAbortRef = useRef<AbortController | null>(null);
@@ -160,6 +171,24 @@ export default function App() {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Show the custom install prompt once automatically after the splash finishes when eligible
+  useEffect(() => {
+    if (showSplash || hasAutoPromptedRef.current || !pwa.isEligibleForAutoPrompt) return;
+    const timer = window.setTimeout(() => {
+      hasAutoPromptedRef.current = true;
+      setAutoInstallVisible(true);
+    }, 1100);
+    return () => window.clearTimeout(timer);
+  }, [showSplash, pwa.isEligibleForAutoPrompt]);
+
+  // Hide install modal automatically if user finishes installation
+  useEffect(() => {
+    if (pwa.isInstalled) {
+      setAutoInstallVisible(false);
+      setManualInstallOpen(false);
+    }
+  }, [pwa.isInstalled]);
 
   const loadWeatherForCoords = useCallback(
     async (latitude: number, longitude: number, opts?: { forceRefresh?: boolean }) => {
@@ -444,7 +473,35 @@ export default function App() {
         activeSection={activeSection}
         onNavigate={handleNavigate}
         locationLabel={location ? [location.name, location.country].filter(Boolean).join(', ') : undefined}
+        showInstallAction={!pwa.isInstalled}
+        onOpenInstall={() => setManualInstallOpen(true)}
       />
+
+      <PWAInstallPrompt
+        isOpen={!pwa.isInstalled && (manualInstallOpen || (autoInstallVisible && !pwa.hasDismissed))}
+        canPromptNatively={pwa.canPromptNatively}
+        isIOS={pwa.isIOS}
+        isAndroid={pwa.isAndroid}
+        onInstall={async () => {
+          const outcome = await pwa.install();
+          setAutoInstallVisible(false);
+          setManualInstallOpen(false);
+          return outcome;
+        }}
+        onDismiss={() => {
+          setAutoInstallVisible(false);
+          setManualInstallOpen(false);
+          pwa.dismiss();
+        }}
+      />
+
+      <PWAUpdateToast
+        visible={pwa.updateAvailable}
+        onUpdate={pwa.applyUpdate}
+        onDismiss={pwa.dismissUpdate}
+      />
+
+      <PWAInstalledToast visible={pwa.justInstalled} />
 
       <Header
         unit={unit}

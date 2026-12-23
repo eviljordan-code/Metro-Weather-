@@ -7,6 +7,14 @@
       ]
     },
     {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Content-Type", "value": "application/javascript; charset=utf-8" },
+        { "key": "Service-Worker-Allowed", "value": "/" },
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
       "source": "/sitemap.xml",
       "headers": [
         { "key": "Content-Type", "value": "application/xml; charset=utf-8" },
@@ -27,9 +35,16 @@
       ]
     },
     {
+      "source": "/(pwa-192x192|pwa-512x512|pwa-maskable-512x512|apple-touch-icon)\\.png",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=604800, immutable" }
+      ]
+    },
+    {
       "source": "/manifest.webmanifest",
       "headers": [
-        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" }
+        { "key": "Content-Type", "value": "application/manifest+json; charset=utf-8" },
+        { "key": "Cache-Control", "value": "public, max-age=3600" }
       ]
     }
   ],
@@ -39,7 +54,7 @@
       "destination": "/api/$1"
     },
     {
-      "source": "/((?!api/|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|metro-icon\\.svg|og-metro-weather\\.jpg|assets/).*)",
+      "source": "/((?!api/|sw\\.js|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|metro-icon\\.svg|favicon\\.ico|og-metro-weather\\.jpg|pwa-192x192\\.png|pwa-512x512\\.png|pwa-maskable-512x512\\.png|apple-touch-icon\\.png|assets/).*)",
       "destination": "/index.html"
     }
   ]

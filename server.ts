@@ -250,6 +250,14 @@ async function startServer() {
     next();
   });
 
+  // Serve service worker with no-cache so browser updates are detected immediately
+  app.use('/sw.js', (_req: Request, res: Response, next) => {
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    next();
+  });
+
   // Dynamic robots.txt aligned to the active deployment origin
   app.get('/robots.txt', (req: Request, res: Response) => {
     const origin = resolveSiteOrigin(req);

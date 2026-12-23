@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import {
   CloudRain,
+  Download,
   Droplets,
   Eye,
   Gauge,
@@ -40,6 +41,8 @@ interface NavigationDrawerProps {
   activeSection: NavSectionId;
   onNavigate: (id: NavSectionId) => void;
   locationLabel?: string;
+  showInstallAction?: boolean;
+  onOpenInstall?: () => void;
 }
 
 export function NavigationDrawer({
@@ -48,6 +51,8 @@ export function NavigationDrawer({
   activeSection,
   onNavigate,
   locationLabel,
+  showInstallAction = false,
+  onOpenInstall,
 }: NavigationDrawerProps) {
   useEffect(() => {
     if (!isOpen) return;
@@ -162,8 +167,23 @@ export function NavigationDrawer({
           })}
         </nav>
 
-        <div className="px-5 py-3.5 border-t border-slate-200/80 dark:border-slate-800/80 text-xs text-slate-500 dark:text-slate-400">
-          Live weather sections sync automatically with your selected city.
+        <div className="px-4 py-3.5 border-t border-slate-200/80 dark:border-slate-800/80 space-y-2.5">
+          {showInstallAction && onOpenInstall && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenInstall();
+              }}
+              className="w-full h-10 px-3.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              <span>Install App</span>
+            </button>
+          )}
+          <p className="text-xs text-slate-500 dark:text-slate-400 px-1">
+            Live weather sections sync automatically with your selected city.
+          </p>
         </div>
       </aside>
     </div>

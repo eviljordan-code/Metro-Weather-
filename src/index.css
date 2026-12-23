@@ -266,6 +266,26 @@ html {
   }
 }
 
+@keyframes mw-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mw-modal-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .mw-twinkle {
   animation: mw-twinkle var(--tw-dur, 3.6s) ease-in-out var(--tw-delay, 0s) infinite;
 }
