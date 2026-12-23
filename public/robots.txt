@@ -1,0 +1,9 @@
+# Robots.txt for Metro Weather
+# Allow search engines to crawl all public content and static assets.
+# Block private server API proxy endpoints from indexing.
+
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://ais-pre-2hph7w5bx5shxpnmtbw4dp-327283447939.europe-west2.run.app/sitemap.xml

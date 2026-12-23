@@ -49,3 +49,18 @@ Metro Weather includes `vercel.json` and standalone serverless functions at `api
    - `GEMINI_API_KEY`: your Google Gemini API key for Metro AI
    - Environments: Production, Preview, Development
 5. Deploy. HTTPS is enabled automatically on Vercel, which is required for browser Geolocation API access.
+
+## SEO & Google Search Console
+
+Metro Weather ships with full metadata (`index.html`), Open Graph / Twitter Cards (`public/og-metro-weather.jpg`, `1200×630`), Schema.org JSON-LD (`WebSite` and `SoftwareApplication`), `robots.txt`, and `sitemap.xml`.
+
+When deployed to a custom domain:
+
+1. Set `APP_URL` (e.g., `https://your-domain.com`) in your server environment so `server.ts` dynamically serves matching canonical URLs, Open Graph URLs, `robots.txt`, and `sitemap.xml`. If deploying purely as static files on Vercel, update the domain URL in `index.html`, `public/robots.txt`, and `public/sitemap.xml`.
+2. Open [Google Search Console](https://search.google.com/search-console) and add your production domain property.
+3. Verify ownership using either a DNS TXT record (recommended for domain properties) or the HTML tag method:
+   - Copy only the verification token value from Google's `<meta name="google-site-verification" content="TOKEN" />` tag.
+   - Set `GOOGLE_SITE_VERIFICATION=TOKEN` in your server environment (or paste the meta tag directly into `index.html` `<head>`).
+4. Once verified, open **Sitemaps** in Google Search Console, enter `sitemap.xml`, and click **Submit**.
+5. Use **URL Inspection** to confirm Googlebot can render the homepage and see Metro Weather's headings, descriptions, and structured data without errors.
+

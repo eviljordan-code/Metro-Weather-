@@ -293,9 +293,8 @@ export function SplashScreen({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Metro Weather starting up"
+      aria-label="Metro Weather intro animation"
+      aria-hidden={isExiting}
       className={`fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none transition-all duration-[620ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isExiting ? 'opacity-0 scale-[1.03] pointer-events-none' : 'opacity-100 scale-100'
       }`}

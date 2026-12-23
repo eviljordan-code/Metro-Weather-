@@ -194,12 +194,104 @@ async function reverseGeocodeWithGoogle(lat: number, lng: number, apiKey: string
   return { status: 200, body: parsed };
 }
 
+const DEFAULT_SITE_ORIGIN = 'https://ais-pre-2hph7w5bx5shxpnmtbw4dp-327283447939.europe-west2.run.app';
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function resolveSiteOrigin(req?: Request): string {
+  const configured = process.env.APP_URL?.trim();
+  if (configured && configured !== 'MY_APP_URL') {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return parsed.origin;
+      }
+    } catch {
+      // ignore invalid APP_URL and fall back
+    }
+  }
+  if (req) {
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+    const rawProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+    if (rawHost && /^[a-zA-Z0-9.:-]+$/.test(rawHost) && (rawProto === 'https' || rawProto === 'http')) {
+      return `${rawProto}://${rawHost}`;
+    }
+  }
+  return DEFAULT_SITE_ORIGIN;
+}
+
+function applySeoToHtml(html: string, origin: string): string {
+  let output = html.replaceAll(DEFAULT_SITE_ORIGIN, origin);
+  const verificationToken = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+  if (verificationToken && !output.includes('name="google-site-verification"')) {
+    const tag = `    <meta name="google-site-verification" content="${escapeHtmlAttr(verificationToken)}" />\n`;
+    output = output.replace('</head>', `${tag}  </head>`);
+  }
+  return output;
+}
+
 async function startServer() {
   const app = express();
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
 
+  app.disable('x-powered-by');
   app.use(express.json({ limit: '64kb' }));
+
+  // Prevent private API proxy endpoints from being indexed
+  app.use('/api', (_req: Request, res: Response, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    next();
+  });
+
+  // Dynamic robots.txt aligned to the active deployment origin
+  app.get('/robots.txt', (req: Request, res: Response) => {
+    const origin = resolveSiteOrigin(req);
+    res
+      .status(200)
+      .type('text/plain; charset=utf-8')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(
+        [
+          '# Robots.txt for Metro Weather',
+          'User-agent: *',
+          'Allow: /',
+          'Disallow: /api/',
+          '',
+          `Sitemap: ${origin}/sitemap.xml`,
+          '',
+        ].join('\n')
+      );
+  });
+
+  // Dynamic sitemap.xml aligned to the active deployment origin
+  app.get('/sitemap.xml', (req: Request, res: Response) => {
+    const origin = resolveSiteOrigin(req);
+    const escapedLoc = escapeHtmlAttr(`${origin}/`);
+    res
+      .status(200)
+      .type('application/xml; charset=utf-8')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(
+        [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          '  <url>',
+          `    <loc>${escapedLoc}</loc>`,
+          '    <changefreq>daily</changefreq>',
+          '    <priority>1.0</priority>',
+          '  </url>',
+          '</urlset>',
+          '',
+        ].join('\n')
+      );
+  });
 
   app.post('/api/weather-ai', async (req: Request, res: Response) => {
     await weatherAiHandler(req, res);
@@ -235,16 +327,42 @@ async function startServer() {
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+
+    app.use('*', async (req: Request, res: Response, next) => {
+      try {
+        const url = req.originalUrl;
+        const templatePath = path.resolve(__dirname, 'index.html');
+        const template = fs.readFileSync(templatePath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(url, template);
+        const html = applySeoToHtml(transformed, resolveSiteOrigin(req));
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req: Request, res: Response) => {
+    app.use(
+      express.static(distDir, {
+        index: false,
+        maxAge: '1h',
+        setHeaders: (res, filePath) => {
+          if (filePath.includes(`${path.sep}assets${path.sep}`) || filePath.endsWith('og-metro-weather.jpg')) {
+            res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+          }
+        },
+      })
+    );
+    app.get('*', (req: Request, res: Response) => {
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
-        res.sendFile(indexHtml);
+        const rawHtml = fs.readFileSync(indexHtml, 'utf-8');
+        const html = applySeoToHtml(rawHtml, resolveSiteOrigin(req));
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
       } else {
         res.status(404).send('Build output not found. Run npm run build first.');
       }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Crosshair, Search, WifiOff } from 'lucide-react';
+import { AboutMetroWeather } from './components/AboutMetroWeather';
 import { CurrentWeatherCard } from './components/CurrentWeatherCard';
 import { DailyForecast } from './components/DailyForecast';
 import { DashboardSkeleton } from './components/DashboardSkeleton';
@@ -124,6 +125,22 @@ export default function App() {
     const onQuotaExceeded = () => setQuotaExceeded(true);
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
+
+  // Keep canonical link & og:url synced cleanly to root origin (never exposing query params or GPS coords)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const { protocol, host } = window.location;
+    if ((protocol !== 'https:' && protocol !== 'http:') || !host) return;
+    const canonicalUrl = `${protocol}//${host}/`;
+    const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonicalEl && canonicalEl.href !== canonicalUrl) {
+      canonicalEl.setAttribute('href', canonicalUrl);
+    }
+    const ogUrlEl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+    if (ogUrlEl && ogUrlEl.content !== canonicalUrl) {
+      ogUrlEl.setAttribute('content', canonicalUrl);
+    }
   }, []);
 
   // Track browser online/offline state
@@ -677,10 +694,21 @@ export default function App() {
             </div>
           </div>
         )}
+        {/* Visible, helpful guide describing Metro Weather features */}
+        <AboutMetroWeather />
       </main>
 
       <footer className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-        <span>Metro Weather · Real-time forecasts by Open-Meteo</span>
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+          <span>Metro Weather · Real-time forecasts by Open-Meteo</span>
+          <span aria-hidden="true">·</span>
+          <a
+            href="#about-metro-weather"
+            className="hover:text-slate-800 dark:hover:text-slate-200 underline underline-offset-2"
+          >
+            About
+          </a>
+        </div>
         <div className="flex items-center gap-3">
           <span>Map data &amp; geocoding by Google Maps Platform</span>
           <span aria-hidden="true">·</span>
