@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Metro Weather — Check • Plan • Stay Ready</title>
+    <meta
+      name="description"
+      content="Metro Weather delivers live weather forecasts, interactive maps, detailed atmospheric analysis, and Metro AI insights. Check, plan, and stay ready."
+    />
+    <meta property="og:title" content="Metro Weather — Check • Plan • Stay Ready" />
+    <meta
+      property="og:description"
+      content="Live weather forecasts, interactive maps, detailed atmospheric analysis, and Metro AI insights."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="application-name" content="Metro Weather" />
+    <meta name="apple-mobile-web-app-title" content="Metro Weather" />
+    <meta name="theme-color" content="#031029" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/metro-icon.svg" />
+    <link rel="apple-touch-icon" href="/metro-icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:ital,wght@0,400;0,500;0,600;0,700;0,800;1,500;1,700;1,800&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('metro-weather-theme') || localStorage.getItem('weatherly-theme');
+          var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

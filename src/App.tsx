@@ -1,0 +1,699 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, Crosshair, Search, WifiOff } from 'lucide-react';
+import { CurrentWeatherCard } from './components/CurrentWeatherCard';
+import { DailyForecast } from './components/DailyForecast';
+import { DashboardSkeleton } from './components/DashboardSkeleton';
+import { Header } from './components/Header';
+import { HourlyForecast } from './components/HourlyForecast';
+import { LocationMap } from './components/LocationMap';
+import { MetroLogoMark } from './components/MetroLogoMark';
+import { NavigationDrawer } from './components/NavigationDrawer';
+import { QuotaBanner } from './components/QuotaBanner';
+import { Reveal } from './components/Reveal';
+import { SplashScreen } from './components/SplashScreen';
+import { AtmosphereSection } from './components/sections/AtmosphereSection';
+import { HumiditySection } from './components/sections/HumiditySection';
+import { MetroAISection } from './components/sections/MetroAISection';
+import { PrecipitationSection } from './components/sections/PrecipitationSection';
+import { SunTimesSection } from './components/sections/SunTimesSection';
+import { UvSection } from './components/sections/UvSection';
+import { VisibilitySection } from './components/sections/VisibilitySection';
+import { WindSection } from './components/sections/WindSection';
+import { WeatherDetails } from './components/WeatherDetails';
+import { reverseGeocodeCoordinates } from './services/geocodingApi';
+import { fetchWeatherForecast } from './services/weatherApi';
+import {
+  buildDailyForecast,
+  buildHourlyForecast,
+  formatCoordinates,
+} from './utils/weatherCodes';
+import type {
+  GeocodingCityResult,
+  LocationNotice,
+  NavSectionId,
+  SelectedLocation,
+  TempUnit,
+  ThemeMode,
+  WeatherForecastResponse,
+} from './types/weather';
+
+const SECTION_IDS: NavSectionId[] = [
+  'overview',
+  'humidity',
+  'wind',
+  'visibility',
+  'uv',
+  'rain',
+  'sun-times',
+  'atmosphere',
+  'metro-ai',
+];
+
+const UNIT_STORAGE_KEY = 'metro-weather-unit';
+const THEME_STORAGE_KEY = 'metro-weather-theme';
+const LEGACY_UNIT_STORAGE_KEY = 'weatherly-unit';
+const LEGACY_THEME_STORAGE_KEY = 'weatherly-theme';
+
+function getInitialUnit(): TempUnit {
+  try {
+    const saved = localStorage.getItem(UNIT_STORAGE_KEY) ?? localStorage.getItem(LEGACY_UNIT_STORAGE_KEY);
+    return saved === 'F' ? 'F' : 'C';
+  } catch {
+    return 'C';
+  }
+}
+
+function getInitialTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY) ?? localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
+}
+
+export default function App() {
+  const [unit, setUnit] = useState<TempUnit>(getInitialUnit);
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
+  const [location, setLocation] = useState<SelectedLocation | null>(null);
+  const [forecast, setForecast] = useState<WeatherForecastResponse | null>(null);
+  const [isLoadingWeather, setIsLoadingWeather] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLocating, setIsLocating] = useState(true);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
+  const [locationNotice, setLocationNotice] = useState<LocationNotice | null>(null);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== 'undefined' ? !navigator.onLine : false
+  );
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<NavSectionId>('overview');
+  const [now, setNow] = useState(() => new Date());
+  const [showSplash, setShowSplash] = useState(true);
+
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const weatherAbortRef = useRef<AbortController | null>(null);
+  const geocodeAbortRef = useRef<AbortController | null>(null);
+  const hasInitialRequestedRef = useRef(false);
+
+  // Sync dark mode class on <html>
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  // Persist unit preference
+  useEffect(() => {
+    try {
+      localStorage.setItem(UNIT_STORAGE_KEY, unit);
+    } catch {
+      // ignore storage errors
+    }
+  }, [unit]);
+
+  // Listen for Google Maps quota exhaustion events
+  useEffect(() => {
+    const onQuotaExceeded = () => setQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
+
+  // Track browser online/offline state
+  useEffect(() => {
+    const onOnline = () => setIsOffline(false);
+    const onOffline = () => setIsOffline(true);
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  // Keep selected location's local clock updated
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const loadWeatherForCoords = useCallback(
+    async (latitude: number, longitude: number, opts?: { forceRefresh?: boolean }) => {
+      weatherAbortRef.current?.abort();
+      const controller = new AbortController();
+      weatherAbortRef.current = controller;
+
+      if (opts?.forceRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoadingWeather(true);
+      }
+      setWeatherError(null);
+
+      try {
+        const { data } = await fetchWeatherForecast(latitude, longitude, {
+          forceRefresh: opts?.forceRefresh,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setForecast(data);
+        }
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
+          setWeatherError(
+            (err as Error).message || 'Unable to load weather forecast right now. Please try again.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingWeather(false);
+          setIsRefreshing(false);
+        }
+      }
+    },
+    []
+  );
+
+  const requestCurrentLocation = useCallback(() => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      setIsLocating(false);
+      setLocationNotice({
+        type: 'unsupported',
+        title: 'Location detection is not supported',
+        message: 'Your browser does not support geolocation. Search for any city above to view its forecast.',
+      });
+      return;
+    }
+
+    setIsLocating(true);
+    setLocationNotice(null);
+    setWeatherError(null);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        setIsLocating(false);
+
+        const initialLabel = formatCoordinates(latitude, longitude);
+        setLocation({
+          name: initialLabel,
+          latitude,
+          longitude,
+          isCurrentLocation: true,
+          hasResolvedName: false,
+        });
+
+        // Fetch weather immediately for exact GPS coordinates
+        void loadWeatherForCoords(latitude, longitude);
+
+        // Reverse-geocode via server proxy to display city, region, and country
+        geocodeAbortRef.current?.abort();
+        const geoController = new AbortController();
+        geocodeAbortRef.current = geoController;
+
+        reverseGeocodeCoordinates(latitude, longitude, geoController.signal)
+          .then((place) => {
+            if (geoController.signal.aborted || !place || place.quotaExceeded) return;
+            const resolvedName = place.city || place.region || place.country;
+            if (!resolvedName) return;
+
+            setLocation((prev) => {
+              if (
+                !prev ||
+                !prev.isCurrentLocation ||
+                Math.abs(prev.latitude - latitude) > 0.001 ||
+                Math.abs(prev.longitude - longitude) > 0.001
+              ) {
+                return prev;
+              }
+              return {
+                ...prev,
+                name: resolvedName,
+                region: place.region && place.region !== resolvedName ? place.region : undefined,
+                country: place.country && place.country !== resolvedName ? place.country : undefined,
+                formattedAddress: place.formattedAddress || undefined,
+                hasResolvedName: true,
+              };
+            });
+          })
+          .catch((err) => {
+            if ((err as Error).name !== 'AbortError') {
+              console.warn('Reverse geocoding unavailable:', err);
+            }
+          });
+      },
+      (error) => {
+        setIsLocating(false);
+        if (error.code === error.PERMISSION_DENIED) {
+          setLocationNotice({
+            type: 'permission_denied',
+            title: 'Location permission denied',
+            message:
+              'Metro Weather does not substitute an approximate location. Allow location access in your browser settings or search for a city manually.',
+          });
+        } else if (error.code === error.POSITION_UNAVAILABLE) {
+          setLocationNotice({
+            type: 'gps_unavailable',
+            title: 'Location unavailable',
+            message:
+              'Your device location services could not determine your position. Search for any city above to check the weather.',
+          });
+        } else if (error.code === error.TIMEOUT) {
+          setLocationNotice({
+            type: 'timeout',
+            title: 'Location request timed out',
+            message:
+              'Getting your exact coordinates took too long. You can try again or search for a city manually.',
+          });
+        } else {
+          setLocationNotice({
+            type: 'gps_unavailable',
+            title: 'Could not detect location',
+            message: 'Please search for a city above or retry location access.',
+          });
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 60000,
+      }
+    );
+  }, [loadWeatherForCoords]);
+
+  // Trigger geolocation once on mount
+  useEffect(() => {
+    if (hasInitialRequestedRef.current) return;
+    hasInitialRequestedRef.current = true;
+    requestCurrentLocation();
+  }, [requestCurrentLocation]);
+
+  const handleSelectCity = useCallback(
+    (city: GeocodingCityResult) => {
+      geocodeAbortRef.current?.abort();
+      setLocationNotice(null);
+      setLocation({
+        name: city.name,
+        region: city.admin1 && city.admin1 !== city.name ? city.admin1 : undefined,
+        country: city.country && city.country !== city.name ? city.country : undefined,
+        latitude: city.latitude,
+        longitude: city.longitude,
+        isCurrentLocation: false,
+        hasResolvedName: true,
+      });
+      void loadWeatherForCoords(city.latitude, city.longitude);
+    },
+    [loadWeatherForCoords]
+  );
+
+  const handleRefresh = useCallback(() => {
+    if (location) {
+      void loadWeatherForCoords(location.latitude, location.longitude, { forceRefresh: true });
+    } else {
+      requestCurrentLocation();
+    }
+  }, [location, loadWeatherForCoords, requestCurrentLocation]);
+
+  const handleFocusSearch = useCallback(() => {
+    searchInputRef.current?.focus();
+    searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, []);
+
+  const handleNavigate = useCallback((id: NavSectionId) => {
+    setActiveSection(id);
+    if (id === 'overview') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, []);
+
+  // Track which section is in view for the hamburger navigation drawer
+  useEffect(() => {
+    if (!forecast || typeof IntersectionObserver === 'undefined') return;
+
+    const elements = SECTION_IDS
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+
+    if (elements.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (visible[0]?.target.id) {
+          setActiveSection(visible[0].target.id as NavSectionId);
+        }
+      },
+      { rootMargin: '-20% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] }
+    );
+
+    for (const el of elements) {
+      observer.observe(el);
+    }
+
+    return () => observer.disconnect();
+  }, [forecast]);
+
+  const hourlyData = useMemo(
+    () => (forecast ? buildHourlyForecast(forecast) : null),
+    [forecast]
+  );
+  const dailyData = useMemo(
+    () => (forecast ? buildDailyForecast(forecast) : []),
+    [forecast]
+  );
+
+  const showInitialLoading = (isLocating || isLoadingWeather) && !forecast && !weatherError;
+  const showEmptyPrompt = !location && !isLocating && !isLoadingWeather;
+
+  const isAppReady = !isLocating && !isLoadingWeather;
+  const splashProgress = isAppReady
+    ? 100
+    : forecast
+      ? 92
+      : isLoadingWeather
+        ? 68
+        : isLocating
+          ? 34
+          : 18;
+  const splashStatus = forecast
+    ? 'Forecast ready'
+    : weatherError
+      ? 'Ready to retry or search'
+      : locationNotice
+        ? 'Ready — search any city'
+        : isLoadingWeather
+          ? 'Loading live forecast…'
+          : isLocating
+            ? 'Detecting your location…'
+            : 'Initializing Metro Weather…';
+
+  const handleSplashFinish = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
+  return (
+    <div id="top" className="min-h-screen flex flex-col bg-[#F4F7FA] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100">
+      {showSplash && (
+        <SplashScreen
+          startupProgress={splashProgress}
+          statusLabel={splashStatus}
+          isAppReady={isAppReady}
+          onFinish={handleSplashFinish}
+        />
+      )}
+
+      {quotaExceeded && <QuotaBanner />}
+
+      <NavigationDrawer
+        isOpen={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        activeSection={activeSection}
+        onNavigate={handleNavigate}
+        locationLabel={location ? [location.name, location.country].filter(Boolean).join(', ') : undefined}
+      />
+
+      <Header
+        unit={unit}
+        onUnitChange={setUnit}
+        theme={theme}
+        onThemeToggle={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onRefresh={handleRefresh}
+        isRefreshing={isRefreshing}
+        isLocating={isLocating}
+        isCurrentLocation={Boolean(location?.isCurrentLocation)}
+        onSelectCity={handleSelectCity}
+        onUseCurrentLocation={requestCurrentLocation}
+        onOpenMenu={() => setMenuOpen(true)}
+        isMenuOpen={menuOpen}
+        searchInputRef={searchInputRef}
+      />
+
+      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 space-y-5">
+        {/* Offline Banner */}
+        {isOffline && (
+          <div
+            role="alert"
+            className="rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 px-4 py-3 flex items-center gap-3 text-sm text-amber-900 dark:text-amber-200"
+          >
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>
+              You are currently offline. Reconnect to the internet to fetch live weather forecasts and search cities.
+            </span>
+          </div>
+        )}
+
+        {/* Location Notice Banner (shown alongside existing forecast if user retries location and it fails) */}
+        {locationNotice && !showEmptyPrompt && (
+          <div
+            role="status"
+            className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                  {locationNotice.title}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                  {locationNotice.message}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleFocusSearch}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            >
+              <Search className="w-3.5 h-3.5" />
+              Search city
+            </button>
+          </div>
+        )}
+
+        {/* Weather API Error */}
+        {weatherError && (
+          <div
+            role="alert"
+            className="rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+          >
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+              <div>
+                <h2 className="text-sm font-semibold text-rose-900 dark:text-rose-200">
+                  Unable to load forecast
+                </h2>
+                <p className="mt-1 text-sm text-rose-800/90 dark:text-rose-300/90">{weatherError}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg bg-rose-600 hover:bg-rose-700 text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Initial loading skeleton */}
+        {showInitialLoading && <DashboardSkeleton />}
+
+        {/* Friendly empty state when location permission denied / unavailable and no city searched yet */}
+        {showEmptyPrompt && (
+          <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 px-6 py-14 sm:py-16 text-center">
+            <div className="mx-auto mb-5 flex items-center justify-center">
+              <MetroLogoMark size={64} />
+            </div>
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900 dark:text-slate-100">
+              {locationNotice ? locationNotice.title : 'Check the weather anywhere'}
+            </h1>
+            <p className="mt-2.5 text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+              {locationNotice
+                ? locationNotice.message
+                : 'Allow location access for your exact local forecast, or search for any city worldwide.'}
+            </p>
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleFocusSearch}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium transition-colors"
+              >
+                <Search className="w-4 h-4" />
+                Search for a city
+              </button>
+              <button
+                type="button"
+                onClick={requestCurrentLocation}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium transition-colors"
+              >
+                <Crosshair className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                Try location again
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* Populated Weather Dashboard */}
+        {location && forecast && hourlyData && dailyData.length > 0 && (
+          <div className={`space-y-6 transition-opacity duration-200 ${isLoadingWeather ? 'opacity-65' : 'opacity-100'}`}>
+            {/* Overview: Existing Hero, Map, Weather Cards, Hourly & 7-Day Forecast */}
+            <div id="overview" className="scroll-mt-6 space-y-5">
+              {/* Row 1: Hero weather + Compact Google Map */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+                <div className="lg:col-span-8">
+                  <Reveal variant="fade-up">
+                    <CurrentWeatherCard
+                      location={location}
+                      forecast={forecast}
+                      unit={unit}
+                      now={now}
+                    />
+                  </Reveal>
+                </div>
+                <div className="lg:col-span-4">
+                  <Reveal variant="fade-up" delay={90} className="h-full">
+                    <LocationMap
+                      location={location}
+                      onUseCurrentLocation={requestCurrentLocation}
+                      isLocating={isLocating}
+                      quotaExceeded={quotaExceeded}
+                    />
+                  </Reveal>
+                </div>
+              </div>
+
+              {/* Row 2: Existing Weather Details Grid */}
+              <Reveal variant="fade-up" delay={120}>
+                <WeatherDetails
+                  forecast={forecast}
+                  today={dailyData[0]}
+                  currentVisibilityMeters={hourlyData.currentVisibilityMeters}
+                />
+              </Reveal>
+
+              {/* Row 3: 24-Hour Forecast */}
+              <Reveal variant="fade-up" delay={60}>
+                <HourlyForecast
+                  items={hourlyData.items}
+                  unit={unit}
+                  timezoneAbbr={forecast.timezone_abbreviation}
+                />
+              </Reveal>
+
+              {/* Row 4: 7-Day Forecast */}
+              <Reveal variant="fade-up" delay={60}>
+                <DailyForecast days={dailyData} unit={unit} />
+              </Reveal>
+            </div>
+
+            {/* Detailed Weather Intelligence Sections */}
+            <div className="pt-4 space-y-6">
+              <Reveal variant="fade-in">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-1">
+                  <div>
+                    <h2 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">
+                      Detailed Weather Insights
+                    </h2>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                      In-depth breakdown for {location.name} based on live Open-Meteo readings
+                    </p>
+                  </div>
+                </div>
+              </Reveal>
+
+              <HumiditySection
+                forecast={forecast}
+                hourlyItems={hourlyData.items}
+                currentDewPointC={hourlyData.currentDewPointC}
+                unit={unit}
+              />
+
+              <WindSection
+                forecast={forecast}
+                hourlyItems={hourlyData.items}
+                today={dailyData[0]}
+              />
+
+              <VisibilitySection
+                forecast={forecast}
+                hourlyItems={hourlyData.items}
+                currentVisibilityMeters={hourlyData.currentVisibilityMeters}
+              />
+
+              <UvSection
+                hourlyItems={hourlyData.items}
+                currentUvIndex={hourlyData.currentUvIndex}
+                today={dailyData[0]}
+              />
+
+              <PrecipitationSection
+                forecast={forecast}
+                hourlyItems={hourlyData.items}
+                dailyItems={dailyData}
+              />
+
+              <SunTimesSection
+                forecast={forecast}
+                today={dailyData[0]}
+                tomorrow={dailyData[1]}
+                currentUvIndex={hourlyData.currentUvIndex}
+                now={now}
+              />
+
+              <AtmosphereSection
+                forecast={forecast}
+                hourlyItems={hourlyData.items}
+                currentPressureHpa={hourlyData.currentPressureHpa}
+                currentDewPointC={hourlyData.currentDewPointC}
+                unit={unit}
+              />
+
+              <MetroAISection
+                location={location}
+                forecast={forecast}
+                hourlyItems={hourlyData.items}
+                dailyItems={dailyData}
+                currentVisibilityMeters={hourlyData.currentVisibilityMeters}
+                currentUvIndex={hourlyData.currentUvIndex}
+                currentPressureHpa={hourlyData.currentPressureHpa}
+                currentDewPointC={hourlyData.currentDewPointC}
+                unit={unit}
+                now={now}
+              />
+            </div>
+          </div>
+        )}
+      </main>
+
+      <footer className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <span>Metro Weather · Real-time forecasts by Open-Meteo</span>
+        <div className="flex items-center gap-3">
+          <span>Map data &amp; geocoding by Google Maps Platform</span>
+          <span aria-hidden="true">·</span>
+          <a
+            href="https://cloud.google.com/maps-platform/terms?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-slate-800 dark:hover:text-slate-200 underline underline-offset-2"
+          >
+            Terms
+          </a>
+        </div>
+      </footer>
+    </div>
+  );
+}

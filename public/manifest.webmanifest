@@ -1,0 +1,17 @@
+{
+  "name": "Metro Weather",
+  "short_name": "Metro Weather",
+  "description": "Check • Plan • Stay Ready — Live weather forecasts, interactive maps, detailed insights, and Metro AI analysis.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#031029",
+  "theme_color": "#031029",
+  "icons": [
+    {
+      "src": "/metro-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

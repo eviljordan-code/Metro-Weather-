@@ -1,0 +1,349 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-[#F4F7FA] text-slate-900 dark:bg-[#0B1220] dark:text-slate-100 transition-colors duration-200;
+    min-height: 100vh;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle horizontal scrollbar for the 24-hour forecast strip */
+.hourly-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+}
+
+.hourly-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.hourly-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hourly-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.28);
+  border-radius: 9999px;
+}
+
+.dark .hourly-scroll {
+  scrollbar-color: rgba(148, 163, 184, 0.24) transparent;
+}
+
+.dark .hourly-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.24);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+.reveal-base {
+  transition-property: opacity, transform;
+  transition-duration: 620ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-hidden-fade-up {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+}
+
+.reveal-hidden-fade-in {
+  opacity: 0;
+  transform: translate3d(0, 0, 0);
+}
+
+.reveal-hidden-slide-left {
+  opacity: 0;
+  transform: translate3d(-24px, 0, 0);
+}
+
+.reveal-hidden-slide-right {
+  opacity: 0;
+  transform: translate3d(24px, 0, 0);
+}
+
+.reveal-hidden-scale {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.975);
+}
+
+.reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Metro Weather cinematic splash screen animations */
+@keyframes mw-twinkle {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes mw-cloud-bank-left {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(18px, -5px, 0);
+  }
+}
+
+@keyframes mw-cloud-bank-right {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-18px, -6px, 0);
+  }
+}
+
+@keyframes mw-wispy-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(14px, 4px, 0);
+  }
+}
+
+@keyframes mw-sun-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes mw-sun-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.86;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+}
+
+@keyframes mw-orbit-shimmer {
+  0% {
+    stroke-dashoffset: 480;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes mw-orbit-breathe {
+  0%, 100% {
+    transform: rotate(-16deg) scale(1);
+  }
+  50% {
+    transform: rotate(-13.5deg) scale(1.022);
+  }
+}
+
+@keyframes mw-emblem-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes mw-letter-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) skewX(-6deg) scale(0.92);
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) skewX(0deg) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes mw-specular-sweep {
+  0% {
+    transform: translate3d(-130%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+@keyframes mw-swoosh-reveal {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes mw-tagline-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    letter-spacing: 0.36em;
+  }
+  100% {
+    opacity: 0.94;
+    transform: translate3d(0, 0, 0);
+    letter-spacing: 0.24em;
+  }
+}
+
+@keyframes mw-particle-drift {
+  0% {
+    transform: translate3d(0, 12px, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.55;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(18px, -48px, 0);
+    opacity: 0;
+  }
+}
+
+.mw-twinkle {
+  animation: mw-twinkle var(--tw-dur, 3.6s) ease-in-out var(--tw-delay, 0s) infinite;
+}
+
+.mw-cloud-bank-left {
+  animation: mw-cloud-bank-left 11s ease-in-out infinite;
+}
+
+.mw-cloud-bank-right {
+  animation: mw-cloud-bank-right 12.5s ease-in-out infinite;
+}
+
+.mw-wispy-drift {
+  animation: mw-wispy-drift 15s ease-in-out infinite;
+}
+
+.mw-sun-rays {
+  transform-origin: center;
+  animation: mw-sun-spin 34s linear infinite;
+}
+
+.mw-sun-halo {
+  transform-origin: center;
+  animation: mw-sun-pulse 3.8s ease-in-out infinite;
+}
+
+.mw-orbit-breathe {
+  transform-origin: 200px 140px;
+  animation: mw-orbit-breathe 5.4s ease-in-out infinite;
+}
+
+.mw-orbit-glint {
+  stroke-dasharray: 85 395;
+  animation: mw-orbit-shimmer 3.2s linear infinite;
+}
+
+.mw-emblem-float {
+  animation: mw-emblem-float 5.2s ease-in-out infinite;
+}
+
+.mw-letter {
+  display: inline-block;
+  opacity: 0;
+  animation: mw-letter-rise 680ms cubic-bezier(0.16, 1, 0.3, 1) var(--letter-delay, 0ms) forwards;
+}
+
+.mw-wordmark-sweep {
+  animation: mw-specular-sweep 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1.55s both;
+}
+
+.mw-swoosh-reveal {
+  transform-origin: center;
+  animation: mw-swoosh-reveal 900ms cubic-bezier(0.16, 1, 0.3, 1) 1.2s both;
+}
+
+.mw-tagline-reveal {
+  animation: mw-tagline-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) 1.5s both;
+}
+
+.mw-particle {
+  animation: mw-particle-drift var(--p-dur, 7s) ease-in-out var(--p-delay, 0s) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .reveal-hidden-fade-up,
+  .reveal-hidden-fade-in,
+  .reveal-hidden-slide-left,
+  .reveal-hidden-slide-right,
+  .reveal-hidden-scale {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .mw-letter,
+  .mw-swoosh-reveal,
+  .mw-tagline-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    animation: none !important;
+  }
+
+  .mw-wordmark-sweep,
+  .mw-orbit-glint,
+  .mw-particle {
+    display: none !important;
+  }
+}
