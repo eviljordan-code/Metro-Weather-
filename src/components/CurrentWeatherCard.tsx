@@ -49,7 +49,7 @@ export function CurrentWeatherCard({ location, forecast, unit, now }: CurrentWea
   return (
     <section
       aria-label="Current weather conditions"
-      className={`relative overflow-hidden rounded-2xl bg-gradient-to-br ${MOOD_SURFACE[mood]} p-6 sm:p-8 flex flex-col justify-between min-h-[296px] border border-white/10`}
+      className={`w-full min-w-0 relative overflow-hidden rounded-2xl bg-gradient-to-br ${MOOD_SURFACE[mood]} p-5 sm:p-8 flex flex-col justify-between min-h-[296px] border border-white/10`}
     >
       {/* Top atmospheric light wash */}
       <div

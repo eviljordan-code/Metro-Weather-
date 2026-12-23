@@ -45,7 +45,7 @@ export function HourlyForecast({ items, unit, timezoneAbbr }: HourlyForecastProp
   return (
     <section
       aria-label="Hourly forecast for the next 24 hours"
-      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-6"
+      className="w-full min-w-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 sm:p-6 overflow-hidden"
     >
       <div className="flex items-center justify-between gap-4 mb-4">
         <div>

@@ -97,7 +97,7 @@ export function LocationMap({
   return (
     <section
       aria-label="Selected location map"
-      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col h-full min-h-[296px]"
+      className="w-full min-w-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col h-full min-h-[296px]"
     >
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="min-w-0">

@@ -423,7 +423,10 @@ export default function App() {
   }, []);
 
   return (
-    <div id="top" className="min-h-screen flex flex-col bg-[#F4F7FA] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100">
+    <div
+      id="top"
+      className="w-full max-w-none box-border overflow-x-clip min-h-screen flex flex-col bg-[#F4F7FA] dark:bg-[#0B1220] text-slate-900 dark:text-slate-100"
+    >
       {showSplash && (
         <SplashScreen
           startupProgress={splashProgress}
@@ -459,7 +462,7 @@ export default function App() {
         searchInputRef={searchInputRef}
       />
 
-      <main className="flex-1 w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 space-y-5">
+      <main className="flex-1 w-full max-w-none box-border min-w-0 px-4 sm:px-6 lg:px-8 pb-12 space-y-5">
         {/* Offline Banner */}
         {isOffline && (
           <div
@@ -566,12 +569,12 @@ export default function App() {
 
         {/* Populated Weather Dashboard */}
         {location && forecast && hourlyData && dailyData.length > 0 && (
-          <div className={`space-y-6 transition-opacity duration-200 ${isLoadingWeather ? 'opacity-65' : 'opacity-100'}`}>
+          <div className={`w-full min-w-0 space-y-6 transition-opacity duration-200 ${isLoadingWeather ? 'opacity-65' : 'opacity-100'}`}>
             {/* Overview: Existing Hero, Map, Weather Cards, Hourly & 7-Day Forecast */}
-            <div id="overview" className="scroll-mt-6 space-y-5">
+            <div id="overview" className="w-full min-w-0 scroll-mt-6 space-y-5">
               {/* Row 1: Hero weather + Compact Google Map */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                <div className="lg:col-span-8">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full min-w-0">
+                <div className="lg:col-span-8 min-w-0">
                   <Reveal variant="fade-up">
                     <CurrentWeatherCard
                       location={location}
@@ -581,8 +584,8 @@ export default function App() {
                     />
                   </Reveal>
                 </div>
-                <div className="lg:col-span-4">
-                  <Reveal variant="fade-up" delay={90} className="h-full">
+                <div className="lg:col-span-4 min-w-0">
+                  <Reveal variant="fade-up" delay={90} className="h-full min-w-0">
                     <LocationMap
                       location={location}
                       onUseCurrentLocation={requestCurrentLocation}
@@ -698,7 +701,7 @@ export default function App() {
         <AboutMetroWeather />
       </main>
 
-      <footer className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <footer className="w-full max-w-none box-border px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
           <span>Metro Weather · Real-time forecasts by Open-Meteo</span>
           <span aria-hidden="true">·</span>

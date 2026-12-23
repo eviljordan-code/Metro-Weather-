@@ -125,7 +125,7 @@ export function PrecipitationSection({ forecast, hourlyItems, dailyItems }: Prec
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-3">
                   7-day daily rain probability &amp; expected volume
                 </p>
-                <div className="grid grid-cols-7 gap-1.5 text-center">
+                <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 text-center">
                   {dailyItems.map((day) => {
                     const prob = day.precipitationProbabilityMax;
                     return (

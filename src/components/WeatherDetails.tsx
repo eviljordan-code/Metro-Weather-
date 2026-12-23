@@ -106,11 +106,11 @@ export function WeatherDetails({ forecast, today, currentVisibilityMeters }: Wea
   ];
 
   return (
-    <section aria-label="Weather details" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <section aria-label="Weather details" className="w-full min-w-0 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       {items.map((item) => (
         <article
           key={item.label}
-          className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 sm:p-5 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
+          className="min-w-0 rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-3.5 sm:p-5 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
         >
           <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
             <span>{item.label}</span>

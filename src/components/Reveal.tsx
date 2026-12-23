@@ -53,7 +53,7 @@ export function Reveal({
   return (
     <div
       ref={ref}
-      className={`reveal-base ${isVisible ? 'reveal-visible' : hiddenClass} ${className}`}
+      className={`w-full min-w-0 reveal-base ${isVisible ? 'reveal-visible' : hiddenClass} ${className}`}
       style={delay > 0 ? { transitionDelay: `${delay}ms` } : undefined}
     >
       {children}

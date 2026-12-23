@@ -18,7 +18,7 @@ export function DailyForecast({ days, unit }: DailyForecastProps) {
   return (
     <section
       aria-label="Seven-day weather forecast"
-      className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-6"
+      className="w-full min-w-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 sm:p-6"
     >
       <div className="mb-3">
         <h2 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -39,7 +39,7 @@ export function DailyForecast({ days, unit }: DailyForecastProps) {
           return (
             <div
               key={day.dateIso}
-              className="py-3.5 grid grid-cols-[minmax(88px,1.1fr)_40px_minmax(52px,0.7fr)_minmax(110px,2fr)] sm:grid-cols-[minmax(110px,1.2fr)_44px_minmax(130px,1.5fr)_minmax(64px,0.7fr)_minmax(150px,2fr)] items-center gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 -mx-2 px-2 rounded-lg transition-colors"
+              className="py-3 sm:py-3.5 grid grid-cols-[minmax(0,1fr)_30px_38px_minmax(96px,1.45fr)] sm:grid-cols-[minmax(110px,1.2fr)_44px_minmax(130px,1.5fr)_minmax(64px,0.7fr)_minmax(150px,2fr)] items-center gap-2 sm:gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 -mx-2 px-2 rounded-lg transition-colors min-w-0"
             >
               {/* Day name + date */}
               <div className="min-w-0">
@@ -79,12 +79,12 @@ export function DailyForecast({ days, unit }: DailyForecastProps) {
               </div>
 
               {/* Min - proportional bar - Max */}
-              <div className="flex items-center gap-2.5">
-                <span className="w-9 text-right text-sm text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                <span className="w-7 sm:w-9 text-right text-xs sm:text-sm text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
                   {formatTemp(day.tempMinC, unit)}
                 </span>
                 <div
-                  className="relative flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
+                  className="relative flex-1 min-w-[24px] h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"
                   aria-label={`Temperature range from ${Math.round(convertTemp(day.tempMinC, unit))} to ${Math.round(convertTemp(day.tempMaxC, unit))} degrees ${unit}`}
                 >
                   <div
@@ -95,7 +95,7 @@ export function DailyForecast({ days, unit }: DailyForecastProps) {
                     }}
                   />
                 </div>
-                <span className="w-9 text-sm font-semibold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
+                <span className="w-7 sm:w-9 text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 tabular-nums shrink-0">
                   {formatTemp(day.tempMaxC, unit)}
                 </span>
               </div>

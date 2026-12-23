@@ -42,8 +42,8 @@ export function AboutMetroWeather() {
       className="pt-4 scroll-mt-8"
     >
       <Reveal variant="fade-up">
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-6 sm:p-8">
-          <div className="max-w-3xl">
+        <div className="w-full min-w-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-5 sm:p-8">
+          <div className="max-w-5xl">
             <h2
               id="about-metro-weather-heading"
               className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100 tracking-tight"

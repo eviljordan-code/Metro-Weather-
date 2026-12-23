@@ -464,10 +464,10 @@ export function SplashScreen({
       </button>
 
       {/* Main Centered Composition */}
-      <div className="relative z-10 flex flex-col items-center justify-center w-full max-w-[540px] px-6 -mt-6">
+      <div className="relative z-10 flex flex-col items-center justify-center w-full max-w-[540px] px-4 sm:px-6 -mt-6">
         {/* Central Animated Sun + Cloud + Orbital Ring Emblem */}
         <div
-          className={`relative w-[290px] sm:w-[360px] h-[225px] sm:h-[268px] flex items-center justify-center ${
+          className={`relative w-full max-w-[360px] aspect-[400/265] flex items-center justify-center ${
             !prefersReducedMotion ? 'mw-emblem-float' : ''
           }`}
         >
@@ -475,7 +475,7 @@ export function SplashScreen({
           <canvas
             ref={rainCanvasRef}
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-[48%] -translate-x-1/2 w-[290px] sm:w-[360px] h-[112px] sm:h-[135px] z-[15]"
+            className="pointer-events-none absolute left-1/2 top-[48%] -translate-x-1/2 w-full h-[50%] z-[15]"
           />
 
           <svg
