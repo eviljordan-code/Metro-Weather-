@@ -25,6 +25,7 @@ interface HeaderProps {
   isCurrentLocation: boolean;
   onSelectCity: (city: GeocodingCityResult) => void;
   onUseCurrentLocation: () => void;
+  onGoHome?: () => void;
   onOpenMenu: () => void;
   isMenuOpen: boolean;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
@@ -41,6 +42,7 @@ export function Header({
   isCurrentLocation,
   onSelectCity,
   onUseCurrentLocation,
+  onGoHome,
   onOpenMenu,
   isMenuOpen,
   searchInputRef,
@@ -211,13 +213,18 @@ export function Header({
               <Menu className="w-5 h-5" />
             </button>
             <a
-              href="#overview"
+              href="/"
               onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
-                onUseCurrentLocation();
+                if (onGoHome) {
+                  onGoHome();
+                } else {
+                  onUseCurrentLocation();
+                }
               }}
               className="inline-flex items-center gap-2 sm:gap-2.5 min-w-0 text-slate-900 dark:text-slate-100 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-lg"
-              aria-label="Metro Weather home — return to current location"
+              aria-label="Metro Weather home"
             >
               <MetroLogoMark size={32} className="shrink-0 sm:w-[38px] sm:h-[38px]" />
               <span className="font-display text-[15px] sm:text-xl font-extrabold italic tracking-tight truncate">

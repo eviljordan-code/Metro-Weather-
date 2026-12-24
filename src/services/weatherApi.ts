@@ -74,6 +74,7 @@ export async function fetchWeatherForecast(
       'dew_point_2m',
       'pressure_msl',
       'cloud_cover',
+      'snowfall',
     ].join(',')
   );
   url.searchParams.set(
@@ -88,6 +89,7 @@ export async function fetchWeatherForecast(
       'uv_index_max',
       'precipitation_probability_max',
       'precipitation_sum',
+      'snowfall_sum',
       'wind_speed_10m_max',
       'wind_gusts_10m_max',
     ].join(',')

@@ -6,6 +6,11 @@ import {
   formatWindDirection,
   getWeatherInfo,
 } from '../utils/weatherCodes';
+import { buildSeasonalAiSummary } from '../seasonal-intelligence/seasonal-classifier';
+import type {
+  SeasonalAiContextSummary,
+  SeasonalAnalysisResult,
+} from '../seasonal-intelligence/seasonal-types';
 import type {
   DailyItem,
   HourlyItem,
@@ -82,6 +87,7 @@ export interface WeatherAiContextPayload {
     sunrise: string;
     sunset: string;
   }>;
+  seasonalIntelligence?: SeasonalAiContextSummary | null;
 }
 
 export function buildWeatherAiContext(params: {
@@ -95,6 +101,7 @@ export function buildWeatherAiContext(params: {
   currentDewPointC: number | null;
   unit: TempUnit;
   now: Date;
+  seasonalResult?: SeasonalAnalysisResult | null;
 }): WeatherAiContextPayload {
   const {
     location,
@@ -107,6 +114,7 @@ export function buildWeatherAiContext(params: {
     currentDewPointC,
     unit,
     now,
+    seasonalResult,
   } = params;
 
   const { date, time } = formatLocalDateAndTime(now, forecast.timezone);
@@ -183,6 +191,7 @@ export function buildWeatherAiContext(params: {
       sunrise: formatWallClockTime(d.sunriseIso),
       sunset: formatWallClockTime(d.sunsetIso),
     })),
+    seasonalIntelligence: seasonalResult ? buildSeasonalAiSummary(seasonalResult) : null,
   };
 }
 

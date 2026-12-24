@@ -15,6 +15,7 @@ import {
   buildWeatherAiContext,
   requestWeatherAnalysis,
 } from '../../services/weatherAiApi';
+import type { SeasonalAnalysisResult } from '../../seasonal-intelligence/seasonal-types';
 import type {
   DailyItem,
   HourlyItem,
@@ -36,9 +37,12 @@ interface MetroAISectionProps {
   currentDewPointC: number | null;
   unit: TempUnit;
   now: Date;
+  seasonalResult?: SeasonalAnalysisResult | null;
+  pendingPrompt?: { id: number; text: string } | null;
+  onPendingPromptHandled?: () => void;
 }
 
-const SUGGESTED_QUESTIONS = [
+const DEFAULT_SUGGESTED_QUESTIONS = [
   'Will it rain this afternoon?',
   'Is tomorrow suitable for outdoor activities?',
   'Which day will be the warmest this week?',
@@ -58,11 +62,15 @@ export function MetroAISection({
   currentDewPointC,
   unit,
   now,
+  seasonalResult,
+  pendingPrompt,
+  onPendingPromptHandled,
 }: MetroAISectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const analyzeAbortRef = useRef<AbortController | null>(null);
   const askAbortRef = useRef<AbortController | null>(null);
   const lastAnalyzedKeyRef = useRef<string | null>(null);
+  const lastHandledPromptIdRef = useRef<number | null>(null);
 
   const [isInView, setIsInView] = useState(false);
   const [analysis, setAnalysis] = useState<WeatherAiAnalysis | null>(null);
@@ -74,6 +82,28 @@ export function MetroAISection({
   const [isAsking, setIsAsking] = useState(false);
 
   const contextKey = `${location.latitude.toFixed(3)},${location.longitude.toFixed(3)}:${forecast.current.time}:${unit}`;
+
+  const suggestedQuestions = useMemo(() => {
+    if (seasonalResult?.harmattan?.inMonitoringRegion) {
+      return [
+        'Is Harmattan coming soon or active?',
+        'How strong is the dust and haze right now?',
+        'Will it rain this afternoon?',
+        'Is tomorrow suitable for outdoor activities?',
+        'Which day will be the warmest this week?',
+      ];
+    }
+    if (seasonalResult?.primary === 'winter') {
+      return [
+        'Are winter cold conditions getting stronger?',
+        'Is snow or frost expected this week?',
+        'How cold will it feel with wind chill?',
+        'Is tomorrow suitable for outdoor activities?',
+        'What should I expect this weekend?',
+      ];
+    }
+    return DEFAULT_SUGGESTED_QUESTIONS;
+  }, [seasonalResult]);
 
   const weatherContext = useMemo(
     () =>
@@ -88,6 +118,7 @@ export function MetroAISection({
         currentDewPointC,
         unit,
         now,
+        seasonalResult,
       }),
     [
       location,
@@ -100,6 +131,7 @@ export function MetroAISection({
       currentDewPointC,
       unit,
       now,
+      seasonalResult,
     ]
   );
 
@@ -154,22 +186,24 @@ export function MetroAISection({
     }
   }, [contextKey]);
 
-  // Reset stale AI state when city, forecast timestamp, or unit changes
+  // Reset stale AI state strictly when city, forecast timestamp, or unit changes
   useEffect(() => {
     askAbortRef.current?.abort();
+    analyzeAbortRef.current?.abort();
     setMessages([]);
     setAnalysis(null);
     setAnalysisError(null);
     lastAnalyzedKeyRef.current = null;
+  }, [contextKey]);
 
-    if (isInView) {
-      void runAnalysis(contextKey);
-    }
-
+  // Run forecast analysis once the section is in view for the active context key
+  useEffect(() => {
+    if (!isInView || lastAnalyzedKeyRef.current === contextKey) return;
+    void runAnalysis(contextKey);
     return () => {
       analyzeAbortRef.current?.abort();
     };
-  }, [contextKey, isInView, runAnalysis]);
+  }, [isInView, contextKey, runAnalysis]);
 
   const handleAsk = async (rawQuestion: string) => {
     const trimmed = rawQuestion.trim();
@@ -232,6 +266,16 @@ export function MetroAISection({
       }
     }
   };
+
+  // Auto-submit a question requested from the Seasonal Intelligence panel
+  useEffect(() => {
+    if (!pendingPrompt || lastHandledPromptIdRef.current === pendingPrompt.id) return;
+    lastHandledPromptIdRef.current = pendingPrompt.id;
+    setIsInView(true);
+    void handleAsk(pendingPrompt.text);
+    onPendingPromptHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingPrompt]);
 
   return (
     <section
@@ -426,7 +470,7 @@ export function MetroAISection({
 
               {/* Quick suggestion chips (interactive buttons) */}
               <div className="flex flex-wrap gap-2">
-                {SUGGESTED_QUESTIONS.map((q) => (
+                {suggestedQuestions.map((q) => (
                   <button
                     key={q}
                     type="button"

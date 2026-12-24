@@ -17,6 +17,8 @@ interface LocationMapProps {
   onUseCurrentLocation: () => void;
   isLocating: boolean;
   quotaExceeded: boolean;
+  className?: string;
+  mapHeightClassName?: string;
 }
 
 const ATTRIBUTION_IDS = ['gmp_mcp_codeassist_v1_aistudio'];
@@ -90,6 +92,8 @@ export function LocationMap({
   onUseCurrentLocation,
   isLocating,
   quotaExceeded,
+  className = '',
+  mapHeightClassName = 'min-h-[210px]',
 }: LocationMapProps) {
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
   const hasValidKey = Boolean(apiKey && apiKey.trim() !== '' && apiKey !== 'YOUR_GOOGLE_MAPS_API_KEY');
@@ -97,7 +101,7 @@ export function LocationMap({
   return (
     <section
       aria-label="Selected location map"
-      className="w-full min-w-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col h-full min-h-[296px]"
+      className={`w-full min-w-0 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800/80 p-4 flex flex-col h-full min-h-[296px] ${className}`}
     >
       <div className="flex items-center justify-between gap-2 mb-3">
         <div className="min-w-0">
@@ -124,7 +128,7 @@ export function LocationMap({
         </button>
       </div>
 
-      <div className="relative flex-1 min-h-[210px] w-full rounded-xl overflow-hidden border border-slate-200/70 dark:border-slate-800">
+      <div className={`relative flex-1 ${mapHeightClassName} w-full rounded-xl overflow-hidden border border-slate-200/70 dark:border-slate-800`}>
         {!hasValidKey ? (
           <div className="h-full w-full flex flex-col items-center justify-center p-6 text-center bg-slate-100 dark:bg-slate-800/70">
             <MapPin className="w-6 h-6 text-sky-600 dark:text-sky-400 mb-2" />

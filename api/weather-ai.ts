@@ -80,7 +80,8 @@ Rules you must follow strictly:
    - Possibilities (what may happen based on trends or probabilities — use cautious phrasing like "may", "possible", "increased chance", never guaranteed certainty),
    - Recommendations (practical advice derived from the data).
 4. Respect the user's preferred temperature unit provided in the context.
-5. Do not use markdown tables, code blocks, or robotic disclaimers. Keep answers concise, scannable, and grounded.`;
+5. Do not use markdown tables, code blocks, or robotic disclaimers. Keep answers concise, scannable, and grounded.
+6. When a "seasonalIntelligence" object is provided in the JSON, use it to answer questions about Harmattan or winter conditions, dust/aerosols, wind chill, frost, and snow. Clearly state the confidence level (Low, Moderate, or High confidence) and distinguish observed conditions, short-range forecasts, and broader seasonal windows. Never invent dust readings, snow totals, or guaranteed onset dates. If dust or snowfall data is marked unavailable, say so plainly.`;
 
 function parseBody(raw: unknown): Record<string, unknown> | null {
   if (!raw) return null;

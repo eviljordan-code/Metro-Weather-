@@ -1,39 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Crosshair, Search, WifiOff } from 'lucide-react';
-import { AboutMetroWeather } from './components/AboutMetroWeather';
-import { CurrentWeatherCard } from './components/CurrentWeatherCard';
-import { DailyForecast } from './components/DailyForecast';
+import { AlertCircle, Crosshair, Search, Sparkles, WifiOff } from 'lucide-react';
 import { DashboardSkeleton } from './components/DashboardSkeleton';
 import { Header } from './components/Header';
-import { HourlyForecast } from './components/HourlyForecast';
-import { LocationMap } from './components/LocationMap';
 import { MetroLogoMark } from './components/MetroLogoMark';
 import { NavigationDrawer } from './components/NavigationDrawer';
+import { PageHeader } from './components/PageHeader';
 import {
   PWAInstalledToast,
   PWAInstallPrompt,
   PWAUpdateToast,
 } from './components/PWAInstallPrompt';
 import { QuotaBanner } from './components/QuotaBanner';
-import { Reveal } from './components/Reveal';
 import { SplashScreen } from './components/SplashScreen';
-import { AtmosphereSection } from './components/sections/AtmosphereSection';
-import { HumiditySection } from './components/sections/HumiditySection';
 import { MetroAISection } from './components/sections/MetroAISection';
-import { PrecipitationSection } from './components/sections/PrecipitationSection';
-import { SunTimesSection } from './components/sections/SunTimesSection';
-import { UvSection } from './components/sections/UvSection';
-import { VisibilitySection } from './components/sections/VisibilitySection';
-import { WindSection } from './components/sections/WindSection';
-import { WeatherDetails } from './components/WeatherDetails';
+import { ForecastPage } from './pages/ForecastPage';
+import { HomePage } from './pages/HomePage';
+import { SeasonalIntelligencePage } from './pages/SeasonalIntelligencePage';
+import { SettingsPage } from './pages/SettingsPage';
+import { WeatherDetailsPage } from './pages/WeatherDetailsPage';
+import { WeatherMapPage } from './pages/WeatherMapPage';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { reverseGeocodeCoordinates } from './services/geocodingApi';
+import { fetchSeasonalIntelligence } from './services/seasonalApi';
 import { fetchWeatherForecast } from './services/weatherApi';
+import { useAppRoute } from './utils/routes';
 import {
   buildDailyForecast,
   buildHourlyForecast,
   formatCoordinates,
 } from './utils/weatherCodes';
+import type { SeasonalAnalysisResult } from './seasonal-intelligence/seasonal-types';
 import type {
   GeocodingCityResult,
   LocationNotice,
@@ -43,18 +39,6 @@ import type {
   ThemeMode,
   WeatherForecastResponse,
 } from './types/weather';
-
-const SECTION_IDS: NavSectionId[] = [
-  'overview',
-  'humidity',
-  'wind',
-  'visibility',
-  'uv',
-  'rain',
-  'sun-times',
-  'atmosphere',
-  'metro-ai',
-];
 
 const UNIT_STORAGE_KEY = 'metro-weather-unit';
 const THEME_STORAGE_KEY = 'metro-weather-theme';
@@ -84,6 +68,8 @@ function getInitialTheme(): ThemeMode {
 }
 
 export default function App() {
+  const { activePage, navigate } = useAppRoute();
+
   const [unit, setUnit] = useState<TempUnit>(getInitialUnit);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [location, setLocation] = useState<SelectedLocation | null>(null);
@@ -98,17 +84,23 @@ export default function App() {
   );
   const [quotaExceeded, setQuotaExceeded] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<NavSectionId>('overview');
   const [now, setNow] = useState(() => new Date());
   const [showSplash, setShowSplash] = useState(true);
   const [autoInstallVisible, setAutoInstallVisible] = useState(false);
   const [manualInstallOpen, setManualInstallOpen] = useState(false);
   const hasAutoPromptedRef = useRef(false);
 
+  const [seasonalResult, setSeasonalResult] = useState<SeasonalAnalysisResult | null>(null);
+  const [seasonalKey, setSeasonalKey] = useState<string | null>(null);
+  const [isLoadingSeasonal, setIsLoadingSeasonal] = useState(false);
+  const [seasonalError, setSeasonalError] = useState<string | null>(null);
+  const [pendingAiPrompt, setPendingAiPrompt] = useState<{ id: number; text: string } | null>(null);
+
   const pwa = usePWAInstall();
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const weatherAbortRef = useRef<AbortController | null>(null);
+  const seasonalAbortRef = useRef<AbortController | null>(null);
   const geocodeAbortRef = useRef<AbortController | null>(null);
   const hasInitialRequestedRef = useRef(false);
 
@@ -138,12 +130,13 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
 
-  // Keep canonical link & og:url synced cleanly to root origin (never exposing query params or GPS coords)
+  // Keep canonical link & og:url synced cleanly to root origin (never exposing GPS coords)
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const { protocol, host } = window.location;
     if ((protocol !== 'https:' && protocol !== 'http:') || !host) return;
-    const canonicalUrl = `${protocol}//${host}/`;
+    const canonicalPath = activePage === 'home' ? '/' : window.location.pathname;
+    const canonicalUrl = `${protocol}//${host}${canonicalPath}`;
     const canonicalEl = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonicalEl && canonicalEl.href !== canonicalUrl) {
       canonicalEl.setAttribute('href', canonicalUrl);
@@ -152,7 +145,7 @@ export default function App() {
     if (ogUrlEl && ogUrlEl.content !== canonicalUrl) {
       ogUrlEl.setAttribute('content', canonicalUrl);
     }
-  }, []);
+  }, [activePage]);
 
   // Track browser online/offline state
   useEffect(() => {
@@ -359,59 +352,98 @@ export default function App() {
     [loadWeatherForCoords]
   );
 
+  const loadSeasonalForForecast = useCallback(
+    async (
+      loc: SelectedLocation,
+      wx: WeatherForecastResponse,
+      opts?: { forceRefresh?: boolean }
+    ) => {
+      const targetKey = `${loc.latitude.toFixed(2)},${loc.longitude.toFixed(2)}:${wx.current.time.slice(0, 13)}`;
+      seasonalAbortRef.current?.abort();
+      const controller = new AbortController();
+      seasonalAbortRef.current = controller;
+
+      setIsLoadingSeasonal(true);
+      setSeasonalError(null);
+      try {
+        const { result } = await fetchSeasonalIntelligence({
+          latitude: loc.latitude,
+          longitude: loc.longitude,
+          forecast: wx,
+          forceRefresh: opts?.forceRefresh,
+          signal: controller.signal,
+        });
+        if (!controller.signal.aborted) {
+          setSeasonalResult(result);
+          setSeasonalKey(targetKey);
+        }
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') {
+          setSeasonalError('Seasonal monitoring is temporarily unavailable.');
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoadingSeasonal(false);
+        }
+      }
+    },
+    []
+  );
+
+  // Compute current seasonal cache key
+  const currentSeasonalKey =
+    location && forecast
+      ? `${location.latitude.toFixed(2)},${location.longitude.toFixed(2)}:${forecast.current.time.slice(0, 13)}`
+      : null;
+
+  // Fetch seasonal data only when visiting Seasonal Intelligence or Metro AI, reusing cached result across pages
+  useEffect(() => {
+    if (!location || !forecast || !currentSeasonalKey) {
+      setSeasonalResult(null);
+      setSeasonalKey(null);
+      setSeasonalError(null);
+      return;
+    }
+    const needsSeasonal = activePage === 'seasonal-intelligence' || activePage === 'metro-ai';
+    if (!needsSeasonal) return;
+    if (seasonalKey === currentSeasonalKey && seasonalResult) return;
+
+    void loadSeasonalForForecast(location, forecast);
+    return () => {
+      seasonalAbortRef.current?.abort();
+    };
+  }, [activePage, location, forecast, currentSeasonalKey, seasonalKey, seasonalResult, loadSeasonalForForecast]);
+
   const handleRefresh = useCallback(() => {
     if (location) {
       void loadWeatherForCoords(location.latitude, location.longitude, { forceRefresh: true });
+      if (forecast && (activePage === 'seasonal-intelligence' || activePage === 'metro-ai')) {
+        void loadSeasonalForForecast(location, forecast, { forceRefresh: true });
+      }
     } else {
       requestCurrentLocation();
     }
-  }, [location, loadWeatherForCoords, requestCurrentLocation]);
+  }, [location, forecast, activePage, loadWeatherForCoords, loadSeasonalForForecast, requestCurrentLocation]);
 
   const handleFocusSearch = useCallback(() => {
     searchInputRef.current?.focus();
     searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, []);
 
-  const handleNavigate = useCallback((id: NavSectionId) => {
-    setActiveSection(id);
-    if (id === 'overview') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, []);
+  const handleNavigate = useCallback(
+    (id: NavSectionId) => {
+      navigate(id);
+    },
+    [navigate]
+  );
 
-  // Track which section is in view for the hamburger navigation drawer
-  useEffect(() => {
-    if (!forecast || typeof IntersectionObserver === 'undefined') return;
-
-    const elements = SECTION_IDS
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null);
-
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible[0]?.target.id) {
-          setActiveSection(visible[0].target.id as NavSectionId);
-        }
-      },
-      { rootMargin: '-20% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] }
-    );
-
-    for (const el of elements) {
-      observer.observe(el);
-    }
-
-    return () => observer.disconnect();
-  }, [forecast]);
+  const handleAskSeasonalAI = useCallback(
+    (promptQuestion: string) => {
+      setPendingAiPrompt({ id: Date.now(), text: promptQuestion });
+      navigate('metro-ai');
+    },
+    [navigate]
+  );
 
   const hourlyData = useMemo(
     () => (forecast ? buildHourlyForecast(forecast) : null),
@@ -422,8 +454,12 @@ export default function App() {
     [forecast]
   );
 
-  const showInitialLoading = (isLocating || isLoadingWeather) && !forecast && !weatherError;
-  const showEmptyPrompt = !location && !isLocating && !isLoadingWeather;
+  const isSettingsPage = activePage === 'settings';
+  const showInitialLoading = !isSettingsPage && (isLocating || isLoadingWeather) && !forecast && !weatherError;
+  const showEmptyPrompt = !isSettingsPage && !location && !isLocating && !isLoadingWeather;
+  const hasForecastReady = Boolean(location && forecast && hourlyData && dailyData.length > 0);
+  const activeSeasonalResult =
+    currentSeasonalKey && seasonalKey === currentSeasonalKey ? seasonalResult : null;
 
   const isAppReady = !isLocating && !isLoadingWeather;
   const splashProgress = isAppReady
@@ -470,7 +506,7 @@ export default function App() {
       <NavigationDrawer
         isOpen={menuOpen}
         onClose={() => setMenuOpen(false)}
-        activeSection={activeSection}
+        activeSection={activePage}
         onNavigate={handleNavigate}
         locationLabel={location ? [location.name, location.country].filter(Boolean).join(', ') : undefined}
         showInstallAction={!pwa.isInstalled}
@@ -514,6 +550,7 @@ export default function App() {
         isCurrentLocation={Boolean(location?.isCurrentLocation)}
         onSelectCity={handleSelectCity}
         onUseCurrentLocation={requestCurrentLocation}
+        onGoHome={() => handleNavigate('home')}
         onOpenMenu={() => setMenuOpen(true)}
         isMenuOpen={menuOpen}
         searchInputRef={searchInputRef}
@@ -533,8 +570,8 @@ export default function App() {
           </div>
         )}
 
-        {/* Location Notice Banner (shown alongside existing forecast if user retries location and it fails) */}
-        {locationNotice && !showEmptyPrompt && (
+        {/* Location Notice Banner */}
+        {locationNotice && !showEmptyPrompt && !isSettingsPage && (
           <div
             role="status"
             className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -562,7 +599,7 @@ export default function App() {
         )}
 
         {/* Weather API Error */}
-        {weatherError && (
+        {weatherError && !isSettingsPage && (
           <div
             role="alert"
             className="rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
@@ -584,6 +621,23 @@ export default function App() {
               Retry
             </button>
           </div>
+        )}
+
+        {/* Settings Page works even without an active location */}
+        {isSettingsPage && (
+          <SettingsPage
+            unit={unit}
+            onUnitChange={setUnit}
+            theme={theme}
+            onThemeChange={setTheme}
+            location={location}
+            isLocating={isLocating}
+            onUseCurrentLocation={requestCurrentLocation}
+            onFocusSearch={handleFocusSearch}
+            isInstalled={pwa.isInstalled}
+            onOpenInstall={() => setManualInstallOpen(true)}
+            onBackHome={() => handleNavigate('home')}
+          />
         )}
 
         {/* Initial loading skeleton */}
@@ -624,122 +678,90 @@ export default function App() {
           </section>
         )}
 
-        {/* Populated Weather Dashboard */}
-        {location && forecast && hourlyData && dailyData.length > 0 && (
-          <div className={`w-full min-w-0 space-y-6 transition-opacity duration-200 ${isLoadingWeather ? 'opacity-65' : 'opacity-100'}`}>
-            {/* Overview: Existing Hero, Map, Weather Cards, Hourly & 7-Day Forecast */}
-            <div id="overview" className="w-full min-w-0 scroll-mt-6 space-y-5">
-              {/* Row 1: Hero weather + Compact Google Map */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch w-full min-w-0">
-                <div className="lg:col-span-8 min-w-0">
-                  <Reveal variant="fade-up">
-                    <CurrentWeatherCard
-                      location={location}
-                      forecast={forecast}
-                      unit={unit}
-                      now={now}
-                    />
-                  </Reveal>
-                </div>
-                <div className="lg:col-span-4 min-w-0">
-                  <Reveal variant="fade-up" delay={90} className="h-full min-w-0">
-                    <LocationMap
-                      location={location}
-                      onUseCurrentLocation={requestCurrentLocation}
-                      isLocating={isLocating}
-                      quotaExceeded={quotaExceeded}
-                    />
-                  </Reveal>
-                </div>
-              </div>
-
-              {/* Row 2: Existing Weather Details Grid */}
-              <Reveal variant="fade-up" delay={120}>
-                <WeatherDetails
-                  forecast={forecast}
-                  today={dailyData[0]}
-                  currentVisibilityMeters={hourlyData.currentVisibilityMeters}
-                />
-              </Reveal>
-
-              {/* Row 3: 24-Hour Forecast */}
-              <Reveal variant="fade-up" delay={60}>
-                <HourlyForecast
-                  items={hourlyData.items}
-                  unit={unit}
-                  timezoneAbbr={forecast.timezone_abbreviation}
-                />
-              </Reveal>
-
-              {/* Row 4: 7-Day Forecast */}
-              <Reveal variant="fade-up" delay={60}>
-                <DailyForecast days={dailyData} unit={unit} />
-              </Reveal>
-            </div>
-
-            {/* Detailed Weather Intelligence Sections */}
-            <div className="pt-4 space-y-6">
-              <Reveal variant="fade-in">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-1">
-                  <div>
-                    <h2 className="font-display text-2xl font-semibold text-slate-900 dark:text-slate-100">
-                      Detailed Weather Insights
-                    </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
-                      In-depth breakdown for {location.name} based on live Open-Meteo readings
-                    </p>
-                  </div>
-                </div>
-              </Reveal>
-
-              <HumiditySection
-                forecast={forecast}
-                hourlyItems={hourlyData.items}
-                currentDewPointC={hourlyData.currentDewPointC}
-                unit={unit}
-              />
-
-              <WindSection
-                forecast={forecast}
-                hourlyItems={hourlyData.items}
-                today={dailyData[0]}
-              />
-
-              <VisibilitySection
-                forecast={forecast}
-                hourlyItems={hourlyData.items}
-                currentVisibilityMeters={hourlyData.currentVisibilityMeters}
-              />
-
-              <UvSection
-                hourlyItems={hourlyData.items}
-                currentUvIndex={hourlyData.currentUvIndex}
-                today={dailyData[0]}
-              />
-
-              <PrecipitationSection
+        {/* Active Page Content (shared location & forecast state across all routes) */}
+        {!isSettingsPage && hasForecastReady && location && forecast && hourlyData && (
+          <div className={`w-full min-w-0 transition-opacity duration-200 ${isLoadingWeather ? 'opacity-65' : 'opacity-100'}`}>
+            {activePage === 'home' && (
+              <HomePage
+                location={location}
                 forecast={forecast}
                 hourlyItems={hourlyData.items}
                 dailyItems={dailyData}
-              />
-
-              <SunTimesSection
-                forecast={forecast}
-                today={dailyData[0]}
-                tomorrow={dailyData[1]}
-                currentUvIndex={hourlyData.currentUvIndex}
+                currentVisibilityMeters={hourlyData.currentVisibilityMeters}
+                unit={unit}
                 now={now}
+                onNavigate={handleNavigate}
               />
+            )}
 
-              <AtmosphereSection
+            {activePage === 'metro-ai' && (
+              <div className="w-full min-w-0 space-y-5">
+                <PageHeader
+                  title="Metro AI"
+                  subtitle={`AI weather & seasonal analyst for ${location.name}${location.country ? `, ${location.country}` : ''}`}
+                  icon={<Sparkles className="w-5 h-5" />}
+                  accentClass="bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+                  onBackHome={() => handleNavigate('home')}
+                />
+                <MetroAISection
+                  location={location}
+                  forecast={forecast}
+                  hourlyItems={hourlyData.items}
+                  dailyItems={dailyData}
+                  currentVisibilityMeters={hourlyData.currentVisibilityMeters}
+                  currentUvIndex={hourlyData.currentUvIndex}
+                  currentPressureHpa={hourlyData.currentPressureHpa}
+                  currentDewPointC={hourlyData.currentDewPointC}
+                  unit={unit}
+                  now={now}
+                  seasonalResult={activeSeasonalResult}
+                  pendingPrompt={pendingAiPrompt}
+                  onPendingPromptHandled={() => setPendingAiPrompt(null)}
+                />
+              </div>
+            )}
+
+            {activePage === 'seasonal-intelligence' && (
+              <SeasonalIntelligencePage
+                location={location}
+                result={activeSeasonalResult}
+                isLoading={isLoadingSeasonal}
+                error={seasonalError}
+                unit={unit}
+                onRetry={() => {
+                  void loadSeasonalForForecast(location, forecast, { forceRefresh: true });
+                }}
+                onBackHome={() => handleNavigate('home')}
+                onAskMetroAI={handleAskSeasonalAI}
+              />
+            )}
+
+            {activePage === 'weather-map' && (
+              <WeatherMapPage
+                location={location}
+                forecast={forecast}
+                unit={unit}
+                isLocating={isLocating}
+                quotaExceeded={quotaExceeded}
+                onUseCurrentLocation={requestCurrentLocation}
+                onBackHome={() => handleNavigate('home')}
+                onNavigate={handleNavigate}
+              />
+            )}
+
+            {activePage === 'forecast' && (
+              <ForecastPage
+                location={location}
                 forecast={forecast}
                 hourlyItems={hourlyData.items}
-                currentPressureHpa={hourlyData.currentPressureHpa}
-                currentDewPointC={hourlyData.currentDewPointC}
+                dailyItems={dailyData}
                 unit={unit}
+                onBackHome={() => handleNavigate('home')}
               />
+            )}
 
-              <MetroAISection
+            {activePage === 'weather-details' && (
+              <WeatherDetailsPage
                 location={location}
                 forecast={forecast}
                 hourlyItems={hourlyData.items}
@@ -750,12 +772,11 @@ export default function App() {
                 currentDewPointC={hourlyData.currentDewPointC}
                 unit={unit}
                 now={now}
+                onBackHome={() => handleNavigate('home')}
               />
-            </div>
+            )}
           </div>
         )}
-        {/* Visible, helpful guide describing Metro Weather features */}
-        <AboutMetroWeather />
       </main>
 
       <footer className="w-full max-w-none box-border px-4 sm:px-6 lg:px-8 py-6 border-t border-slate-200/70 dark:border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -763,10 +784,15 @@ export default function App() {
           <span>Metro Weather · Real-time forecasts by Open-Meteo</span>
           <span aria-hidden="true">·</span>
           <a
-            href="#about-metro-weather"
+            href="/settings"
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              handleNavigate('settings');
+            }}
             className="hover:text-slate-800 dark:hover:text-slate-200 underline underline-offset-2"
           >
-            About
+            Settings &amp; About
           </a>
         </div>
         <div className="flex items-center gap-3">

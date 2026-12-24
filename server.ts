@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
+import seasonalIntelligenceHandler from './api/seasonal-intelligence.ts';
 import weatherAiHandler from './api/weather-ai.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -281,7 +282,25 @@ async function startServer() {
   // Dynamic sitemap.xml aligned to the active deployment origin
   app.get('/sitemap.xml', (req: Request, res: Response) => {
     const origin = resolveSiteOrigin(req);
-    const escapedLoc = escapeHtmlAttr(`${origin}/`);
+    const urls = [
+      { path: '/', priority: '1.0', freq: 'daily' },
+      { path: '/forecast', priority: '0.8', freq: 'daily' },
+      { path: '/weather-details', priority: '0.8', freq: 'daily' },
+      { path: '/seasonal-intelligence', priority: '0.8', freq: 'daily' },
+      { path: '/weather-map', priority: '0.7', freq: 'weekly' },
+      { path: '/metro-ai', priority: '0.8', freq: 'weekly' },
+      { path: '/settings', priority: '0.5', freq: 'monthly' },
+    ];
+    const entries = urls.map(
+      (u) =>
+        [
+          '  <url>',
+          `    <loc>${escapeHtmlAttr(`${origin}${u.path}`)}</loc>`,
+          `    <changefreq>${u.freq}</changefreq>`,
+          `    <priority>${u.priority}</priority>`,
+          '  </url>',
+        ].join('\n')
+    );
     res
       .status(200)
       .type('application/xml; charset=utf-8')
@@ -290,11 +309,7 @@ async function startServer() {
         [
           '<?xml version="1.0" encoding="UTF-8"?>',
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-          '  <url>',
-          `    <loc>${escapedLoc}</loc>`,
-          '    <changefreq>daily</changefreq>',
-          '    <priority>1.0</priority>',
-          '  </url>',
+          ...entries,
           '</urlset>',
           '',
         ].join('\n')
@@ -303,6 +318,10 @@ async function startServer() {
 
   app.post('/api/weather-ai', async (req: Request, res: Response) => {
     await weatherAiHandler(req, res);
+  });
+
+  app.all('/api/seasonal-intelligence', async (req: Request, res: Response) => {
+    await seasonalIntelligenceHandler(req, res);
   });
 
   app.get('/api/reverse-geocode', async (req: Request, res: Response) => {

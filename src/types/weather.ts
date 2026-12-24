@@ -2,15 +2,13 @@ export type TempUnit = 'C' | 'F';
 export type ThemeMode = 'light' | 'dark';
 
 export type NavSectionId =
-  | 'overview'
-  | 'humidity'
-  | 'wind'
-  | 'visibility'
-  | 'uv'
-  | 'rain'
-  | 'sun-times'
-  | 'atmosphere'
-  | 'metro-ai';
+  | 'home'
+  | 'metro-ai'
+  | 'seasonal-intelligence'
+  | 'weather-map'
+  | 'forecast'
+  | 'weather-details'
+  | 'settings';
 
 export interface SelectedLocation {
   name: string;
@@ -73,6 +71,7 @@ export interface OpenMeteoHourly {
   dew_point_2m?: Array<number | null>;
   pressure_msl?: Array<number | null>;
   cloud_cover?: Array<number | null>;
+  snowfall?: Array<number | null>;
 }
 
 export interface OpenMeteoDaily {
@@ -86,6 +85,7 @@ export interface OpenMeteoDaily {
   uv_index_max: Array<number | null>;
   precipitation_probability_max: Array<number | null>;
   precipitation_sum?: Array<number | null>;
+  snowfall_sum?: Array<number | null>;
   wind_speed_10m_max: number[];
   wind_gusts_10m_max?: Array<number | null>;
 }

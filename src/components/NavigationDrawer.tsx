@@ -1,22 +1,22 @@
 import { useEffect } from 'react';
 import {
-  CloudRain,
+  CalendarDays,
+  Compass,
   Download,
-  Droplets,
-  Eye,
   Gauge,
   LayoutDashboard,
+  Map,
+  Settings,
   Sparkles,
-  Sun,
-  Sunrise,
-  Wind,
   X,
 } from 'lucide-react';
 import { MetroLogoMark } from './MetroLogoMark';
+import { getRouteById } from '../utils/routes';
 import type { NavSectionId } from '../types/weather';
 
 interface NavItem {
   id: NavSectionId;
+  path: string;
   label: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -24,15 +24,56 @@ interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'overview', label: 'Overview', description: 'Live conditions, map & forecast', icon: LayoutDashboard },
-  { id: 'humidity', label: 'Humidity Analysis', description: 'Moisture, comfort & dew point', icon: Droplets },
-  { id: 'wind', label: 'Wind Analysis', description: 'Speed, gusts & compass direction', icon: Wind },
-  { id: 'visibility', label: 'Visibility Report', description: 'Clarity & outdoor impact', icon: Eye },
-  { id: 'uv', label: 'UV Index and Sun Exposure', description: 'Risk bands & protection advice', icon: Sun },
-  { id: 'rain', label: 'Rain and Precipitation', description: 'Chance vs. rainfall volume', icon: CloudRain },
-  { id: 'sun-times', label: 'Sunrise and Sunset', description: 'Daylight path & remaining sun', icon: Sunrise },
-  { id: 'atmosphere', label: 'Atmospheric Conditions', description: 'Pressure, clouds & thermal feel', icon: Gauge },
-  { id: 'metro-ai', label: 'Metro AI', description: 'Intelligent forecast analyst', icon: Sparkles, isAi: true },
+  {
+    id: 'home',
+    path: getRouteById('home').path,
+    label: 'Home',
+    description: 'Main weather dashboard',
+    icon: LayoutDashboard,
+  },
+  {
+    id: 'metro-ai',
+    path: getRouteById('metro-ai').path,
+    label: 'Metro AI',
+    description: 'AI weather & seasonal analyst',
+    icon: Sparkles,
+    isAi: true,
+  },
+  {
+    id: 'seasonal-intelligence',
+    path: getRouteById('seasonal-intelligence').path,
+    label: 'Seasonal Intelligence',
+    description: 'Harmattan & Winter monitoring',
+    icon: Compass,
+  },
+  {
+    id: 'weather-map',
+    path: getRouteById('weather-map').path,
+    label: 'Weather Map',
+    description: 'Interactive location map',
+    icon: Map,
+  },
+  {
+    id: 'forecast',
+    path: getRouteById('forecast').path,
+    label: 'Forecast',
+    description: 'Hourly, 7-day & rain trends',
+    icon: CalendarDays,
+  },
+  {
+    id: 'weather-details',
+    path: getRouteById('weather-details').path,
+    label: 'Weather Details',
+    description: 'Humidity, wind, UV & sun',
+    icon: Gauge,
+  },
+  {
+    id: 'settings',
+    path: getRouteById('settings').path,
+    label: 'Settings',
+    description: 'Units, theme & location',
+    icon: Settings,
+  },
 ];
 
 interface NavigationDrawerProps {
@@ -121,15 +162,20 @@ export function NavigationDrawer({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        <nav aria-label="Main pages" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.id;
             return (
-              <button
+              <a
                 key={item.id}
-                type="button"
-                onClick={() => {
+                href={item.path}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                    return;
+                  }
+                  e.preventDefault();
                   onNavigate(item.id);
                   onClose();
                 }}
@@ -162,7 +208,7 @@ export function NavigationDrawer({
                     {item.description}
                   </span>
                 </span>
-              </button>
+              </a>
             );
           })}
         </nav>
@@ -182,7 +228,7 @@ export function NavigationDrawer({
             </button>
           )}
           <p className="text-xs text-slate-500 dark:text-slate-400 px-1">
-            Live weather sections sync automatically with your selected city.
+            All pages stay synced with your selected location.
           </p>
         </div>
       </aside>
